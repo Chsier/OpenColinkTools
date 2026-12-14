@@ -1,0 +1,243 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light">
+  <title>PlanList 短期记忆账本</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='12' fill='%23172026'/%3E%3Ctext x='32' y='40' text-anchor='middle' font-family='Segoe UI' font-size='26' font-weight='700' fill='white'%3EPL%3C/text%3E%3C/svg%3E">
+  <link rel="stylesheet" href="/app.css">
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand">
+      <span class="brand-mark" aria-hidden="true">PL</span>
+      <div>
+        <strong>PlanList</strong>
+        <span class="brand-subtitle">结构化短期记忆账本</span>
+      </div>
+    </div>
+    <form id="search-form" class="search" role="search">
+      <label class="sr-only" for="search-input">搜索或跳转到计划资源</label>
+      <input id="search-input" type="search" placeholder="搜索正文，或输入 SPC:/STG:/TOP:/ENT: 标签" autocomplete="off">
+      <button type="submit">搜索</button>
+    </form>
+    <div class="workspace-meta">
+      <span id="connection-light" class="status-light"></span>
+      <span id="connection-status">连接中</span>
+      <span id="workspace-id">workspace</span>
+      <span id="revision-badge" class="badge">修订 -</span>
+    </div>
+  </header>
+
+  <section class="context-banner" aria-label="当前预览上下文">
+    <div class="context-primary">
+      <span class="context-label">当前工程</span>
+      <strong id="context-project-name">尚未选择</strong>
+      <code id="context-workspace-path">-</code>
+    </div>
+    <div class="context-space">
+      <span class="context-label">当前计划空间</span>
+      <strong id="context-space-name">请选择计划空间</strong>
+      <span id="context-space-meta" class="context-meta">等待载入</span>
+    </div>
+    <div class="context-mode">
+      <span class="context-label">预览模式</span>
+      <strong>只读</strong>
+      <span class="context-meta">所有写入由 Agent 完成</span>
+    </div>
+  </section>
+
+  <section
+    id="startup-notice"
+    class="startup-notice"
+    role="alert"
+    aria-live="assertive"
+    hidden
+  >
+    <div class="startup-notice-copy">
+      <span class="startup-notice-kicker">原工程未能打开</span>
+      <strong id="startup-notice-title">请选择其他工程</strong>
+      <p id="startup-notice-message">当前显示的是 PlanList 启动器工作区。</p>
+      <code id="startup-notice-path">-</code>
+    </div>
+    <button id="startup-notice-pick" type="button">选择其他工程…</button>
+  </section>
+
+  <div id="layout" class="layout">
+    <aside id="spaces-pane" class="spaces-pane">
+      <div class="pane-title">
+        <h1>预览工程</h1>
+      </div>
+      <section class="workspace-picker" aria-label="预览工程选择">
+        <details
+          id="recent-workspaces-disclosure"
+          class="recent-workspaces-disclosure"
+          open
+        >
+          <summary class="recent-workspaces-summary">
+            <span>近期工程</span>
+            <span id="recent-workspaces-count" class="recent-workspaces-count">0</span>
+          </summary>
+          <div
+            id="recent-workspaces-list"
+            class="recent-workspaces-list"
+            aria-label="近期工程列表"
+          ></div>
+        </details>
+        <button id="pick-workspace" type="button" class="workspace-picker-primary">
+          打开已有工程…
+        </button>
+        <button
+          id="initialize-workspace"
+          type="button"
+          class="workspace-picker-secondary"
+        >
+          新建 PlanList 工程…
+        </button>
+      </section>
+      <details id="plan-space-directory" class="space-directory" open>
+        <summary class="space-directory-summary">
+          <span>计划空间</span>
+          <span id="space-count" class="muted">0</span>
+        </summary>
+        <div class="space-groups">
+          <details
+            id="active-space-group"
+            class="space-group"
+            open
+          >
+            <summary class="space-group-heading">
+              <span id="active-spaces-title" class="space-group-title">活跃空间</span>
+              <span id="active-space-count" class="group-count">0</span>
+            </summary>
+            <nav
+              id="active-space-list"
+              class="space-list"
+              aria-label="活跃计划空间"
+            ></nav>
+            <p id="active-spaces-empty" class="group-empty">当前没有活跃空间。</p>
+          </details>
+          <details id="archived-space-group" class="space-group">
+            <summary class="space-group-heading">
+              <span id="archived-spaces-title" class="space-group-title">归档空间</span>
+              <span id="archived-space-count" class="group-count">0</span>
+            </summary>
+            <nav
+              id="archived-space-list"
+              class="space-list"
+              aria-label="归档计划空间"
+            ></nav>
+            <p id="archived-spaces-empty" class="group-empty">当前没有归档空间。</p>
+          </details>
+        </div>
+      </details>
+    </aside>
+
+    <div
+      class="column-resizer"
+      id="resize-spaces"
+      role="separator"
+      aria-label="调整空间目录宽度"
+      aria-controls="spaces-pane tree-pane"
+      aria-orientation="vertical"
+      aria-valuemin="210"
+      tabindex="0"
+    ><span aria-hidden="true"></span></div>
+
+    <section id="tree-pane" class="tree-pane" aria-label="计划树">
+      <div class="pane-title">
+        <div>
+          <span class="eyebrow">当前空间</span>
+          <h2 id="space-title">请选择计划空间</h2>
+        </div>
+        <div class="pane-title-actions">
+          <div
+            id="tree-shortcuts"
+            class="tree-shortcuts"
+            role="toolbar"
+            aria-label="计划树快捷操作"
+            aria-controls="tree"
+          >
+            <button
+              id="tree-expand-toggle"
+              class="tree-shortcut"
+              type="button"
+              aria-pressed="false"
+              title="展开全部主题、分区和条目"
+            >
+              <svg viewBox="0 0 16 16" aria-hidden="true" focusable="false">
+                <path d="M4 6l4 4 4-4M4 10l4 4 4-4"></path>
+              </svg>
+              <span id="tree-expand-label">全部展开</span>
+            </button>
+            <button
+              id="tree-section-toggle"
+              class="tree-shortcut"
+              type="button"
+              aria-pressed="false"
+              title="展开所有分区，不展开条目"
+            >
+              <svg viewBox="0 0 16 16" aria-hidden="true" focusable="false">
+                <path d="M3 4.5h10M3 8h10M3 11.5h10"></path>
+              </svg>
+              <span id="tree-section-label">展开分区</span>
+            </button>
+            <button
+              id="tree-focus-locate"
+              class="tree-shortcut"
+              type="button"
+              title="展开并定位当前焦点"
+              disabled
+            >
+              <svg viewBox="0 0 16 16" aria-hidden="true" focusable="false">
+                <circle cx="8" cy="8" r="3"></circle>
+                <path d="M8 1.5v2M8 12.5v2M1.5 8h2M12.5 8h2"></path>
+              </svg>
+              <span>定位焦点</span>
+            </button>
+          </div>
+          <span id="item-count" class="muted"></span>
+        </div>
+      </div>
+      <div id="tree-status" class="status-line">就绪</div>
+      <div
+        id="search-results"
+        class="search-results"
+        role="region"
+        aria-label="搜索结果"
+        aria-live="polite"
+        hidden
+      ></div>
+      <div id="tree" class="tree" role="tree"></div>
+    </section>
+
+    <div
+      class="column-resizer"
+      id="resize-tree"
+      role="separator"
+      aria-label="调整计划树宽度"
+      aria-controls="tree-pane detail-pane"
+      aria-orientation="vertical"
+      aria-valuemin="230"
+      tabindex="0"
+    ><span aria-hidden="true"></span></div>
+
+    <main id="detail-pane" class="detail-pane">
+      <nav class="tabs" aria-label="计划空间视图">
+        <button type="button" class="tab is-active" data-view="entry">主题与条目</button>
+        <button type="button" class="tab" data-view="stages">阶段</button>
+      </nav>
+      <section id="detail-panel" class="detail-panel">
+        <div class="empty-state">
+          <h3>请选择主题或条目</h3>
+          <p>C/G/P 结构化短期记忆将在此显示。本视图为只读。</p>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <div id="toast" class="toast" role="status" aria-live="polite"></div>
+  <script src="/app.js"></script>
+</body>
+</html>

@@ -1,0 +1,722 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://planlist.local/schemas/planlist.schema.json",
+  "title": "PlanList Public API",
+  "description": "PlanList schema-3 public request and resource contract. Sections use C/G/P; Entry kinds use type; generated labels use one nullable code field.",
+  "x-planlist-schema-version": 3,
+  "$defs": {
+    "resourceKey": {
+      "type": "string",
+      "pattern": "^[a-z][a-z0-9-]{1,31}$"
+    },
+    "requestId": {
+      "type": "string",
+      "pattern": "^[A-Za-z0-9._:-]{1,128}$"
+    },
+    "expectedRevision": {
+      "type": ["integer", "null"],
+      "minimum": 0
+    },
+    "workspacePath": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 4096
+    },
+    "hubSelect": {
+      "type": "object",
+      "required": ["path"],
+      "properties": {
+        "path": { "$ref": "#/$defs/workspacePath" }
+      },
+      "additionalProperties": false
+    },
+    "hubInitialize": {
+      "type": "object",
+      "properties": {
+        "path": { "$ref": "#/$defs/workspacePath" }
+      },
+      "additionalProperties": false
+    },
+    "hubRecentRemove": {
+      "type": "object",
+      "required": ["path"],
+      "properties": {
+        "path": { "$ref": "#/$defs/workspacePath" }
+      },
+      "additionalProperties": false
+    },
+    "hubWorkspace": {
+      "type": "object",
+      "required": ["name", "path"],
+      "properties": {
+        "name": { "type": "string" },
+        "path": { "$ref": "#/$defs/workspacePath" },
+        "last_opened_at": { "type": "string" }
+      },
+      "additionalProperties": false
+    },
+    "hubNotice": {
+      "type": "object",
+      "required": [
+        "kind",
+        "title",
+        "message",
+        "requested_path",
+        "error_code"
+      ],
+      "properties": {
+        "kind": {
+          "enum": ["workspace_open_failed", "workspace_init_failed"]
+        },
+        "title": { "type": "string" },
+        "message": { "type": "string" },
+        "requested_path": { "$ref": "#/$defs/workspacePath" },
+        "error_code": { "type": "string" }
+      },
+      "additionalProperties": false
+    },
+    "hubState": {
+      "type": "object",
+      "required": ["current", "recent", "notice"],
+      "properties": {
+        "current": { "$ref": "#/$defs/hubWorkspace" },
+        "recent": {
+          "type": "array",
+          "items": { "$ref": "#/$defs/hubWorkspace" }
+        },
+        "notice": {
+          "oneOf": [
+            { "$ref": "#/$defs/hubNotice" },
+            { "type": "null" }
+          ]
+        }
+      },
+      "additionalProperties": false
+    },
+    "hubInitializeResult": {
+      "type": "object",
+      "required": ["current", "recent", "notice", "initialized", "cancelled"],
+      "properties": {
+        "current": { "$ref": "#/$defs/hubWorkspace" },
+        "recent": {
+          "type": "array",
+          "items": { "$ref": "#/$defs/hubWorkspace" }
+        },
+        "notice": {
+          "oneOf": [
+            { "$ref": "#/$defs/hubNotice" },
+            { "type": "null" }
+          ]
+        },
+        "initialized": { "type": "boolean" },
+        "cancelled": { "type": "boolean" }
+      },
+      "additionalProperties": false
+    },
+    "writeRequest": {
+      "type": "object",
+      "required": ["request_id"],
+      "properties": {
+        "request_id": { "$ref": "#/$defs/requestId" },
+        "expected_revision": { "$ref": "#/$defs/expectedRevision" }
+      },
+      "additionalProperties": false
+    },
+    "spaceUnarchive": {
+      "type": "object",
+      "required": ["request_id"],
+      "properties": {
+        "request_id": { "$ref": "#/$defs/requestId" },
+        "expected_revision": { "$ref": "#/$defs/expectedRevision" }
+      },
+      "additionalProperties": false
+    },
+    "topicUnarchive": {
+      "type": "object",
+      "required": ["request_id"],
+      "properties": {
+        "request_id": { "$ref": "#/$defs/requestId" },
+        "expected_revision": { "$ref": "#/$defs/expectedRevision" }
+      },
+      "additionalProperties": false
+    },
+    "backupCreate": {
+      "type": "object",
+      "required": ["request_id"],
+      "properties": {
+        "request_id": { "$ref": "#/$defs/requestId" }
+      },
+      "additionalProperties": false
+    },
+    "workspaceRestore": {
+      "type": "object",
+      "required": ["request_id", "source", "confirmed"],
+      "properties": {
+        "request_id": { "$ref": "#/$defs/requestId" },
+        "source": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 4096
+        },
+        "confirmed": { "const": true }
+      },
+      "additionalProperties": false
+    },
+    "focusPut": {
+      "type": "object",
+      "required": ["request_id"],
+      "properties": {
+        "request_id": { "$ref": "#/$defs/requestId" },
+        "space_id": { "type": ["string", "null"] },
+        "stage_id": { "type": ["string", "null"] }
+      },
+      "additionalProperties": false
+    },
+    "currentFocusPut": {
+      "type": "object",
+      "required": ["request_id", "entry_id"],
+      "properties": {
+        "request_id": { "$ref": "#/$defs/requestId" },
+        "expected_revision": { "$ref": "#/$defs/expectedRevision" },
+        "entry_id": {
+          "type": ["string", "null"],
+          "pattern": "^entry_[a-f0-9]{8,32}$"
+        }
+      },
+      "additionalProperties": false
+    },
+    "status": {
+      "enum": ["open", "active", "blocked", "done", "cancelled"]
+    },
+    "executionStatus": {
+      "enum": ["open", "active", "blocked", "done"],
+      "description": "Execution status used by task, argument, and test entries."
+    },
+    "sectionCode": {
+      "enum": ["C", "G", "P"]
+    },
+    "entryType": {
+      "enum": ["note", "task", "argument", "test"]
+    },
+    "sourceRef": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 1000
+    },
+    "extensionPayload": {
+      "type": "object",
+      "propertyNames": {
+        "pattern": "^[A-Za-z][A-Za-z0-9_.-]{0,63}$"
+      },
+      "additionalProperties": true
+    },
+    "extensionPackage": {
+      "type": "object",
+      "required": ["schema_version", "payload"],
+      "properties": {
+        "schema_version": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "payload": {
+          "$ref": "#/$defs/extensionPayload"
+        }
+      },
+      "additionalProperties": false
+    },
+    "extensions": {
+      "type": "object",
+      "maxProperties": 32,
+      "propertyNames": {
+        "pattern": "^agent\\.[a-z][a-z0-9_.-]{1,48}$"
+      },
+      "additionalProperties": {
+        "$ref": "#/$defs/extensionPackage"
+      }
+    },
+    "sectionData": {
+      "type": "object",
+      "description": "The server accepts only fields for the Entry type: C facts/scope/blockers; G/P task progress; argument debate/decision/constraints; test expected/actual/evidence.",
+      "properties": {
+        "facts": { "type": "array" },
+        "scope": { "type": "array" },
+        "blockers": { "type": "array" },
+        "completed": { "type": "array" },
+        "active": { "type": "array" },
+        "next": { "type": "array" },
+        "arguments": { "type": "array" },
+        "decisions": { "type": "array" },
+        "constraints": { "type": "array" },
+        "evidence": { "type": "array" },
+        "expected": { "type": "string" },
+        "actual": { "type": "string" }
+      },
+      "additionalProperties": false
+    },
+    "content": {
+      "type": "object",
+      "properties": {
+        "text": { "type": "string", "maxLength": 200000 },
+        "data": { "$ref": "#/$defs/sectionData" },
+        "extensions": { "$ref": "#/$defs/extensions" },
+        "source_refs": {
+          "type": "array",
+          "maxItems": 100,
+          "items": { "$ref": "#/$defs/sourceRef" }
+        },
+        "related_refs": {
+          "type": "array",
+          "maxItems": 100,
+          "items": { "$ref": "#/$defs/sourceRef" }
+        }
+      },
+      "additionalProperties": false
+    },
+    "spaceCreate": {
+      "type": "object",
+      "required": ["request_id", "key", "name"],
+      "properties": {
+        "request_id": { "$ref": "#/$defs/requestId" },
+        "key": { "$ref": "#/$defs/resourceKey" },
+        "name": { "type": "string", "minLength": 1, "maxLength": 200 },
+        "stage_name": { "type": "string", "maxLength": 200 },
+        "stage_key": { "$ref": "#/$defs/resourceKey" }
+      },
+      "additionalProperties": false
+    },
+    "spaceFork": {
+      "type": "object",
+      "required": ["request_id", "key", "name"],
+      "properties": {
+        "request_id": { "$ref": "#/$defs/requestId" },
+        "key": { "$ref": "#/$defs/resourceKey" },
+        "name": { "type": "string", "minLength": 1, "maxLength": 200 },
+        "stage_key": { "$ref": "#/$defs/resourceKey" },
+        "revision": { "type": "integer", "minimum": 0 }
+      },
+      "additionalProperties": false
+    },
+    "stageCreate": {
+      "type": "object",
+      "required": ["request_id", "key", "name"],
+      "properties": {
+        "request_id": { "$ref": "#/$defs/requestId" },
+        "key": { "$ref": "#/$defs/resourceKey" },
+        "name": { "type": "string", "minLength": 1, "maxLength": 200 }
+      },
+      "additionalProperties": false
+    },
+    "stageSeal": {
+      "type": "object",
+      "required": ["request_id"],
+      "properties": {
+        "request_id": { "$ref": "#/$defs/requestId" },
+        "expected_revision": { "$ref": "#/$defs/expectedRevision" },
+        "create_next": { "type": "boolean", "default": true },
+        "next_stage_key": { "$ref": "#/$defs/resourceKey" }
+      },
+      "additionalProperties": false
+    },
+    "topicCreate": {
+      "type": "object",
+      "required": ["request_id", "key", "title"],
+      "properties": {
+        "request_id": { "$ref": "#/$defs/requestId" },
+        "expected_revision": { "$ref": "#/$defs/expectedRevision" },
+        "key": { "$ref": "#/$defs/resourceKey" },
+        "title": { "type": "string", "minLength": 1, "maxLength": 300 },
+        "status": { "$ref": "#/$defs/status" }
+      },
+      "additionalProperties": false
+    },
+    "topicPatch": {
+      "type": "object",
+      "required": ["request_id"],
+      "properties": {
+        "request_id": { "$ref": "#/$defs/requestId" },
+        "expected_revision": { "$ref": "#/$defs/expectedRevision" },
+        "title": { "type": "string", "minLength": 1, "maxLength": 300 },
+        "status": { "$ref": "#/$defs/status" }
+      },
+      "additionalProperties": false,
+      "minProperties": 2
+    },
+    "entryCreate": {
+      "type": "object",
+      "required": ["request_id", "section", "key", "title", "content"],
+      "properties": {
+        "request_id": { "$ref": "#/$defs/requestId" },
+        "expected_revision": { "$ref": "#/$defs/expectedRevision" },
+        "key": { "$ref": "#/$defs/resourceKey" },
+        "section": { "$ref": "#/$defs/sectionCode" },
+        "type": {
+          "$ref": "#/$defs/entryType",
+          "description": "Omit only for the section default: task in G/P, note in C."
+        },
+        "status": {
+          "$ref": "#/$defs/status",
+          "description": "task/argument/test are restricted to executionStatus."
+        },
+        "title": { "type": "string", "minLength": 1, "maxLength": 300 },
+        "content": { "$ref": "#/$defs/content" },
+        "parent_id": { "type": ["string", "null"] }
+      },
+      "additionalProperties": false,
+      "allOf": [
+        {
+          "if": {
+            "required": ["type"],
+            "properties": {
+              "type": { "enum": ["task", "argument", "test"] }
+            }
+          },
+          "then": {
+            "properties": {
+              "status": { "$ref": "#/$defs/executionStatus" }
+            }
+          }
+        },
+        {
+          "if": {
+            "required": ["section"],
+            "properties": {
+              "section": { "enum": ["G", "P"] }
+            },
+            "not": { "required": ["type"] }
+          },
+          "then": {
+            "properties": {
+              "status": { "$ref": "#/$defs/executionStatus" }
+            }
+          }
+        }
+      ]
+    },
+    "batchEntryCreate": {
+      "type": "object",
+      "description": "One item in a batch. The outer batch owns request_id and expected_revision.",
+      "required": ["section", "key", "title", "content"],
+      "properties": {
+        "key": { "$ref": "#/$defs/resourceKey" },
+        "section": { "$ref": "#/$defs/sectionCode" },
+        "type": {
+          "$ref": "#/$defs/entryType",
+          "description": "Omit only for the section default: task in G/P, note in C."
+        },
+        "status": {
+          "$ref": "#/$defs/status",
+          "description": "task/argument/test are restricted to executionStatus."
+        },
+        "title": { "type": "string", "minLength": 1, "maxLength": 300 },
+        "content": { "$ref": "#/$defs/content" },
+        "parent_id": { "type": ["string", "null"] }
+      },
+      "additionalProperties": false,
+      "allOf": [
+        {
+          "if": {
+            "required": ["type"],
+            "properties": {
+              "type": { "enum": ["task", "argument", "test"] }
+            }
+          },
+          "then": {
+            "properties": {
+              "status": { "$ref": "#/$defs/executionStatus" }
+            }
+          }
+        },
+        {
+          "if": {
+            "required": ["section"],
+            "properties": {
+              "section": { "enum": ["G", "P"] }
+            },
+            "not": { "required": ["type"] }
+          },
+          "then": {
+            "properties": {
+              "status": { "$ref": "#/$defs/executionStatus" }
+            }
+          }
+        }
+      ]
+    },
+    "entryPatch": {
+      "type": "object",
+      "required": ["request_id"],
+      "properties": {
+        "request_id": { "$ref": "#/$defs/requestId" },
+        "expected_revision": { "$ref": "#/$defs/expectedRevision" },
+        "title": { "type": "string", "minLength": 1, "maxLength": 300 },
+        "status": {
+          "$ref": "#/$defs/status",
+          "description": "When the target is task/argument/test, only executionStatus is allowed."
+        },
+        "text": { "type": "string", "maxLength": 200000 },
+        "source_refs": {
+          "type": "array",
+          "maxItems": 100,
+          "items": { "$ref": "#/$defs/sourceRef" }
+        },
+        "related_refs": {
+          "type": "array",
+          "maxItems": 100,
+          "items": { "$ref": "#/$defs/sourceRef" }
+        }
+      },
+      "additionalProperties": false,
+      "minProperties": 2
+    },
+    "dataPatch": {
+      "type": "object",
+      "required": ["request_id", "set"],
+      "properties": {
+        "request_id": { "$ref": "#/$defs/requestId" },
+        "expected_revision": { "$ref": "#/$defs/expectedRevision" },
+        "set": { "$ref": "#/$defs/sectionData" }
+      },
+      "additionalProperties": false
+    },
+    "extensionPut": {
+      "type": "object",
+      "required": ["request_id", "schema_version"],
+      "properties": {
+        "request_id": { "$ref": "#/$defs/requestId" },
+        "expected_revision": { "$ref": "#/$defs/expectedRevision" },
+        "schema_version": { "type": "integer", "minimum": 1 },
+        "payload": { "$ref": "#/$defs/extensionPayload" }
+      },
+      "additionalProperties": false
+    },
+    "extensionPatch": {
+      "type": "object",
+      "required": ["request_id"],
+      "properties": {
+        "request_id": { "$ref": "#/$defs/requestId" },
+        "expected_revision": { "$ref": "#/$defs/expectedRevision" },
+        "schema_version": { "type": "integer", "minimum": 1 },
+        "set": { "$ref": "#/$defs/extensionPayload" },
+        "remove": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "pattern": "^[A-Za-z][A-Za-z0-9_.-]{0,63}$"
+          },
+          "uniqueItems": true
+        }
+      },
+      "additionalProperties": false,
+      "minProperties": 2
+    },
+    "entryMove": {
+      "type": "object",
+      "required": ["request_id"],
+      "properties": {
+        "request_id": { "$ref": "#/$defs/requestId" },
+        "expected_revision": { "$ref": "#/$defs/expectedRevision" },
+        "parent_id": { "type": ["string", "null"] }
+      },
+      "additionalProperties": false
+    },
+    "entryReorder": {
+      "type": "object",
+      "required": ["request_id"],
+      "properties": {
+        "request_id": { "$ref": "#/$defs/requestId" },
+        "expected_revision": { "$ref": "#/$defs/expectedRevision" },
+        "before_id": { "type": ["string", "null"] },
+        "after_id": { "type": ["string", "null"] }
+      },
+      "additionalProperties": false
+    },
+    "entryArchive": {
+      "type": "object",
+      "required": ["request_id"],
+      "properties": {
+        "request_id": { "$ref": "#/$defs/requestId" },
+        "expected_revision": { "$ref": "#/$defs/expectedRevision" },
+        "recursive": { "type": "boolean", "default": true }
+      },
+      "additionalProperties": false
+    },
+    "entryUnarchive": {
+      "type": "object",
+      "required": ["request_id"],
+      "properties": {
+        "request_id": { "$ref": "#/$defs/requestId" },
+        "expected_revision": { "$ref": "#/$defs/expectedRevision" },
+        "recursive": { "type": "boolean", "default": false }
+      },
+      "additionalProperties": false
+    },
+    "entryDelete": {
+      "type": "object",
+      "required": ["request_id"],
+      "properties": {
+        "request_id": { "$ref": "#/$defs/requestId" },
+        "expected_revision": { "$ref": "#/$defs/expectedRevision" },
+        "recursive": { "type": "boolean", "default": true }
+      },
+      "additionalProperties": false
+    },
+    "relationCreate": {
+      "type": "object",
+      "required": ["request_id", "relation_type"],
+      "properties": {
+        "request_id": { "$ref": "#/$defs/requestId" },
+        "expected_revision": { "$ref": "#/$defs/expectedRevision" },
+        "to_entry_id": { "type": "string" },
+        "to_ref": { "type": "string" },
+        "relation_type": {
+          "enum": ["references", "supports", "contradicts", "depends_on"]
+        }
+      },
+      "additionalProperties": false,
+      "oneOf": [
+        {
+          "required": ["to_entry_id"],
+          "not": { "required": ["to_ref"] }
+        },
+        {
+          "required": ["to_ref"],
+          "not": { "required": ["to_entry_id"] }
+        }
+      ]
+    },
+    "extractRequest": {
+      "type": "object",
+      "required": ["request_id"],
+      "properties": {
+        "request_id": { "$ref": "#/$defs/requestId" },
+        "expected_revision": { "$ref": "#/$defs/expectedRevision" },
+        "scope": { "enum": ["space", "stage", "subtree", "query"] },
+        "stage_id": { "type": ["string", "null"] },
+        "format": { "enum": ["json", "jsonl"] },
+        "filters": {
+          "type": "object",
+          "properties": {
+            "include_archived": { "type": "boolean" },
+            "sections": {
+              "type": "array",
+              "items": { "$ref": "#/$defs/sectionCode" },
+              "uniqueItems": true
+            },
+            "types": {
+              "type": "array",
+              "items": { "$ref": "#/$defs/entryType" },
+              "uniqueItems": true
+            },
+            "statuses": {
+              "type": "array",
+              "items": { "$ref": "#/$defs/status" },
+              "uniqueItems": true
+            },
+            "updated_since_revision": { "type": "integer", "minimum": 0 },
+            "topic_id": { "type": ["string", "null"] },
+            "root_entry_id": { "type": ["string", "null"] }
+          },
+          "additionalProperties": false
+        }
+      },
+      "additionalProperties": false
+    },
+    "sectionFocusView": {
+      "type": "object",
+      "required": ["entry_id", "ref", "section", "type", "status", "title"],
+      "properties": {
+        "entry_id": { "type": "string" },
+        "ref": { "type": "string" },
+        "code": { "type": ["string", "null"] },
+        "section": { "enum": ["G", "P"] },
+        "type": { "enum": ["task", "argument", "test"] },
+        "status": { "$ref": "#/$defs/executionStatus" },
+        "title": { "type": "string" },
+        "archived": { "type": "boolean" }
+      },
+      "additionalProperties": false
+    },
+    "entryView": {
+      "type": "object",
+      "required": ["id", "key", "ref", "section", "type", "status", "title", "content"],
+      "properties": {
+        "id": { "type": "string" },
+        "key": { "$ref": "#/$defs/resourceKey" },
+        "ref": { "type": "string" },
+        "space_ref": { "type": "string" },
+        "topic_ref": { "type": "string" },
+        "parent_ref": { "type": ["string", "null"] },
+        "topic_id": { "type": "string" },
+        "parent_id": { "type": ["string", "null"] },
+        "section": { "$ref": "#/$defs/sectionCode" },
+        "type": { "$ref": "#/$defs/entryType" },
+        "code": { "type": ["string", "null"] },
+        "status": { "$ref": "#/$defs/status" },
+        "title": { "type": "string" },
+        "content": { "$ref": "#/$defs/content" },
+        "created_revision": { "type": "integer", "minimum": 1 },
+        "updated_revision": { "type": "integer", "minimum": 1 },
+        "children_count": { "type": "integer", "minimum": 0 },
+        "has_children": { "type": "boolean" }
+      },
+      "additionalProperties": true
+    },
+    "sectionView": {
+      "type": "object",
+      "required": ["id", "topic_id", "section", "title", "types", "entries", "focus"],
+      "properties": {
+        "id": { "type": "string" },
+        "topic_id": { "type": "string" },
+        "section": { "$ref": "#/$defs/sectionCode" },
+        "title": { "type": "string" },
+        "purpose": { "type": "string" },
+        "types": {
+          "type": "array",
+          "items": { "$ref": "#/$defs/entryType" }
+        },
+        "entries": {
+          "type": "array",
+          "items": { "$ref": "#/$defs/entryView" }
+        },
+        "entry_count": { "type": "integer", "minimum": 0 },
+        "focus": {
+          "oneOf": [
+            { "$ref": "#/$defs/sectionFocusView" },
+            { "type": "null" }
+          ]
+        }
+      },
+      "additionalProperties": false
+    }
+  },
+  "anyOf": [
+    { "$ref": "#/$defs/hubSelect" },
+    { "$ref": "#/$defs/hubInitialize" },
+    { "$ref": "#/$defs/hubRecentRemove" },
+    { "$ref": "#/$defs/writeRequest" },
+    { "$ref": "#/$defs/spaceUnarchive" },
+    { "$ref": "#/$defs/topicUnarchive" },
+    { "$ref": "#/$defs/backupCreate" },
+    { "$ref": "#/$defs/workspaceRestore" },
+    { "$ref": "#/$defs/focusPut" },
+    { "$ref": "#/$defs/currentFocusPut" },
+    { "$ref": "#/$defs/spaceCreate" },
+    { "$ref": "#/$defs/spaceFork" },
+    { "$ref": "#/$defs/stageCreate" },
+    { "$ref": "#/$defs/stageSeal" },
+    { "$ref": "#/$defs/topicCreate" },
+    { "$ref": "#/$defs/topicPatch" },
+    { "$ref": "#/$defs/entryCreate" },
+    { "$ref": "#/$defs/entryPatch" },
+    { "$ref": "#/$defs/dataPatch" },
+    { "$ref": "#/$defs/extensionPut" },
+    { "$ref": "#/$defs/extensionPatch" },
+    { "$ref": "#/$defs/entryMove" },
+    { "$ref": "#/$defs/entryReorder" },
+    { "$ref": "#/$defs/entryArchive" },
+    { "$ref": "#/$defs/entryUnarchive" },
+    { "$ref": "#/$defs/entryDelete" },
+    { "$ref": "#/$defs/relationCreate" },
+    { "$ref": "#/$defs/extractRequest" }
+  ]
+}

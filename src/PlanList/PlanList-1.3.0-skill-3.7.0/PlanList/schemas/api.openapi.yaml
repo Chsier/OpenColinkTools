@@ -1,0 +1,781 @@
+openapi: 3.1.0
+info:
+  title: PlanList Agent API
+  version: 1.3.0
+  description: |
+    面向 Agent 的本地短期记忆 API。每个 Topic 固定包含 C/G/P 三个 Section；
+    G/P 根必须是 task，task 可包含 task、argument、test，argument 和 test 可继续
+    包含 test。对外字段只使用短 Section、统一 type 和统一 code。所有写请求使用
+    request_id；并发敏感写入使用 expected_revision。所有带查询参数的接口拒绝未知、
+    重复、非法整数或布尔值。`/hub/*` 是本地只读预览宿主
+    的工程选择与初始化 API。task、argument、test 的 `status` 只允许
+    open/active/blocked/done。C Section 的 focus 是指向同 Topic G/P Entry 的
+    服务端硬链接；Entry DELETE 为不可恢复的当前账本硬删除。
+servers:
+  - url: http://127.0.0.1:8766/api/v1
+paths:
+  /health:
+    get:
+      summary: SQLite 完整性检查
+      responses:
+        "200": { $ref: "#/components/responses/ReadSuccess" }
+  /workspace:
+    get:
+      summary: 读取工作区元数据和 focus
+      responses:
+        "200": { $ref: "#/components/responses/ReadSuccess" }
+  /hub/state:
+    get:
+      summary: 读取当前工程、近期工程和宿主提示
+      responses:
+        "200":
+          description: 当前 Hub 状态
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/HubStateEnvelope"
+  /hub/select:
+    post:
+      summary: 切换已有 PlanList 工程
+      description: 打开失败时保持当前工程，并返回 `workspace_open_failed` notice。
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "./planlist.schema.json#/$defs/hubSelect"
+      responses:
+        "200":
+          description: 切换结果；失败通过 notice 表达
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/HubStateEnvelope"
+        "400": { $ref: "#/components/responses/Error" }
+  /hub/initialize:
+    post:
+      summary: 初始化标准空 .planlist 工程并切换
+      description: 不传 path 时由本地宿主打开原生文件夹选择器；已有 .planlist 时拒绝覆盖。
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "./planlist.schema.json#/$defs/hubInitialize"
+      responses:
+        "200":
+          description: 初始化、取消或失败结果
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/HubInitializeEnvelope"
+        "400": { $ref: "#/components/responses/Error" }
+  /hub/recent/remove:
+    post:
+      summary: 从近期工程目录移除一项
+      description: 只修改近期目录，不删除工程文件。
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "./planlist.schema.json#/$defs/hubRecentRemove"
+      responses:
+        "200":
+          description: 更新后的 Hub 状态
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/HubStateEnvelope"
+        "400": { $ref: "#/components/responses/Error" }
+  /workspace/check:
+    get:
+      summary: 检查 SQLite 完整性和工作区结构
+      responses:
+        "200": { $ref: "#/components/responses/ReadSuccess" }
+  /workspace/backups:
+    get:
+      summary: 列出当前工作区备份
+      responses:
+        "200": { $ref: "#/components/responses/ReadSuccess" }
+    post:
+      summary: 创建当前工作区 SQLite 备份
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "./planlist.schema.json#/$defs/backupCreate"
+      responses:
+        "200": { $ref: "#/components/responses/ReadSuccess" }
+        "400": { $ref: "#/components/responses/Error" }
+  /workspace/restore:
+    post:
+      summary: 从备份恢复工作区并自动创建安全备份
+      description: "必须先取得用户明确确认，并传 `confirmed: true`。"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "./planlist.schema.json#/$defs/workspaceRestore"
+      responses:
+        "200": { $ref: "#/components/responses/ReadSuccess" }
+        "400": { $ref: "#/components/responses/Error" }
+        "409": { $ref: "#/components/responses/Error" }
+  /workspace/focus:
+    get:
+      summary: 读取 focus
+      responses:
+        "200": { $ref: "#/components/responses/ReadSuccess" }
+    put:
+      summary: 设置 focus
+      requestBody:
+        $ref: "#/components/requestBodies/FocusPut"
+      responses:
+        "200": { $ref: "#/components/responses/WriteSuccess" }
+  /refs/resolve:
+    get:
+      summary: 解析 SPC/STG/TOP/ENT ref
+      parameters:
+        - name: ref
+          in: query
+          required: true
+          schema:
+            type: string
+            pattern: "^(SPC|STG|TOP|ENT):"
+      responses:
+        "200": { $ref: "#/components/responses/ReadSuccess" }
+        "404": { $ref: "#/components/responses/Error" }
+  /index:
+    get:
+      summary: 读取不含正文的轻量索引，并标记结果是否被 limit 截断
+      parameters:
+        - name: space_ref
+          in: query
+          required: true
+          schema: { type: string }
+        - name: stage_ref
+          in: query
+          schema: { type: string }
+        - name: limit
+          in: query
+          schema: { type: integer, minimum: 1, maximum: 500, default: 200 }
+      responses:
+        "200": { $ref: "#/components/responses/ReadSuccess" }
+  /spaces:
+    get:
+      summary: 列出 Space
+      parameters:
+        - name: include_archived
+          in: query
+          schema: { type: boolean, default: false }
+      responses:
+        "200": { $ref: "#/components/responses/ReadSuccess" }
+    post:
+      summary: 创建隔离 Space
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "./planlist.schema.json#/$defs/spaceCreate"
+      responses:
+        "200": { $ref: "#/components/responses/WriteSuccess" }
+        "400": { $ref: "#/components/responses/Error" }
+  /spaces/{space_id}:
+    parameters:
+      - $ref: "#/components/parameters/SpaceId"
+    get:
+      summary: 读取 Space
+      responses:
+        "200": { $ref: "#/components/responses/ReadSuccess" }
+        "404": { $ref: "#/components/responses/Error" }
+  /spaces/{space_id}/revision:
+    parameters:
+      - $ref: "#/components/parameters/SpaceId"
+    get:
+      summary: 读取 Space revision
+      responses:
+        "200": { $ref: "#/components/responses/ReadSuccess" }
+  /spaces/{space_id}/fork:
+    parameters:
+      - $ref: "#/components/parameters/SpaceId"
+    post:
+      summary: 从历史 revision fork 新 Space
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "./planlist.schema.json#/$defs/spaceFork"
+      responses:
+        "200": { $ref: "#/components/responses/WriteSuccess" }
+  /spaces/{space_id}/archive:
+    parameters:
+      - $ref: "#/components/parameters/SpaceId"
+    post:
+      summary: 归档 Space
+      requestBody:
+        $ref: "#/components/requestBodies/WriteRequest"
+      responses:
+        "200": { $ref: "#/components/responses/WriteSuccess" }
+  /spaces/{space_id}/unarchive:
+    parameters:
+      - $ref: "#/components/parameters/SpaceId"
+    post:
+      summary: 恢复已归档 Space
+      requestBody:
+        $ref: "#/components/requestBodies/WriteRequest"
+      responses:
+        "200": { $ref: "#/components/responses/WriteSuccess" }
+        "409": { $ref: "#/components/responses/Error" }
+  /spaces/{space_id}/topics:
+    parameters:
+      - $ref: "#/components/parameters/SpaceId"
+    get:
+      summary: 列出 Topic
+      parameters:
+        - name: include_archived
+          in: query
+          schema: { type: boolean, default: false }
+      responses:
+        "200": { $ref: "#/components/responses/ReadSuccess" }
+    post:
+      summary: 创建 Topic 和固定 C/G/P
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "./planlist.schema.json#/$defs/topicCreate"
+      responses:
+        "200": { $ref: "#/components/responses/WriteSuccess" }
+  /spaces/{space_id}/search:
+    parameters:
+      - $ref: "#/components/parameters/SpaceId"
+    get:
+      summary: 搜索 Entry 标题和正文，并标记结果是否被 limit 截断
+      parameters:
+        - name: q
+          in: query
+          required: true
+          schema: { type: string }
+        - name: limit
+          in: query
+          schema: { type: integer, minimum: 1, maximum: 500, default: 100 }
+        - name: include_archived
+          in: query
+          schema: { type: boolean, default: false }
+      responses:
+        "200": { $ref: "#/components/responses/ReadSuccess" }
+  /spaces/{space_id}/stages:
+    parameters:
+      - $ref: "#/components/parameters/SpaceId"
+    get:
+      summary: 列出 Stage
+      responses:
+        "200": { $ref: "#/components/responses/ReadSuccess" }
+    post:
+      summary: 创建下一 Stage
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "./planlist.schema.json#/$defs/stageCreate"
+      responses:
+        "200": { $ref: "#/components/responses/WriteSuccess" }
+  /stages/{stage_id}:
+    parameters:
+      - $ref: "#/components/parameters/StageId"
+    get:
+      summary: 读取 Stage
+      responses:
+        "200": { $ref: "#/components/responses/ReadSuccess" }
+  /stages/{stage_id}/seal:
+    parameters:
+      - $ref: "#/components/parameters/StageId"
+    post:
+      summary: 封存 Stage 并生成不可变提取
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "./planlist.schema.json#/$defs/stageSeal"
+      responses:
+        "200": { $ref: "#/components/responses/WriteSuccess" }
+  /topics/{topic_id}:
+    parameters:
+      - $ref: "#/components/parameters/TopicId"
+    get:
+      summary: 读取 Topic
+      responses:
+        "200": { $ref: "#/components/responses/ReadSuccess" }
+    patch:
+      summary: 更新 Topic 标题、状态或排序
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "./planlist.schema.json#/$defs/topicPatch"
+      responses:
+        "200": { $ref: "#/components/responses/WriteSuccess" }
+  /topics/{topic_id}/tree:
+    parameters:
+      - $ref: "#/components/parameters/TopicId"
+    get:
+      summary: 读取固定 C/G/P Section 和递归 Entry 树
+      parameters:
+        - name: depth
+          in: query
+          schema: { type: integer, minimum: 1, maximum: 100, default: 100 }
+        - name: include_archived
+          in: query
+          schema: { type: boolean, default: false }
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: "#/components/schemas/ReadEnvelope"
+                  - type: object
+                    properties:
+                      data:
+                        type: object
+                        properties:
+                          sections:
+                            type: array
+                            items:
+                              $ref: "./planlist.schema.json#/$defs/sectionView"
+  /topics/{topic_id}/current-state:
+    parameters:
+      - $ref: "#/components/parameters/TopicId"
+    get:
+      summary: 读取 Current State 描述壳和当前 P/A/T 焦点
+      responses:
+        "200": { $ref: "#/components/responses/ReadSuccess" }
+  /topics/{topic_id}/current-state/focus:
+    parameters:
+      - $ref: "#/components/parameters/TopicId"
+    put:
+      summary: 设置或清空 C Section 当前焦点
+      requestBody:
+        $ref: "#/components/requestBodies/CurrentFocusPut"
+      responses:
+        "200": { $ref: "#/components/responses/WriteSuccess" }
+        "409": { $ref: "#/components/responses/Error" }
+  /topics/{topic_id}/archive:
+    parameters:
+      - $ref: "#/components/parameters/TopicId"
+    post:
+      summary: 归档 Topic
+      requestBody:
+        $ref: "#/components/requestBodies/WriteRequest"
+      responses:
+        "200": { $ref: "#/components/responses/WriteSuccess" }
+  /topics/{topic_id}/unarchive:
+    parameters:
+      - $ref: "#/components/parameters/TopicId"
+    post:
+      summary: 恢复已归档 Topic，不自动恢复其 Entry
+      requestBody:
+        $ref: "#/components/requestBodies/WriteRequest"
+      responses:
+        "200": { $ref: "#/components/responses/WriteSuccess" }
+        "409": { $ref: "#/components/responses/Error" }
+  /topics/{topic_id}/entries:
+    parameters:
+      - $ref: "#/components/parameters/TopicId"
+    post:
+      summary: 按短 Section 和 type 创建 Entry
+      description: task、argument、test 的 status 只允许 open/active/blocked/done。
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "./planlist.schema.json#/$defs/entryCreate"
+      responses:
+        "200":
+          description: 创建成功
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: "#/components/schemas/WriteEnvelope"
+                  - type: object
+                    properties:
+                      data:
+                        type: object
+                        required: [entry]
+                        properties:
+                          entry:
+                            $ref: "./planlist.schema.json#/$defs/entryView"
+        "400": { $ref: "#/components/responses/Error" }
+  /topics/{topic_id}/entries/batch:
+    parameters:
+      - $ref: "#/components/parameters/TopicId"
+    post:
+      summary: 原子批量创建 Entry
+      description: 每个 task、argument、test 的 status 只允许 open/active/blocked/done。
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [request_id, entries]
+              properties:
+                request_id: { type: string }
+                expected_revision: { type: [integer, "null"], minimum: 0 }
+                entries:
+                  type: array
+                  minItems: 1
+                  maxItems: 200
+                  items:
+                    $ref: "./planlist.schema.json#/$defs/batchEntryCreate"
+              additionalProperties: false
+      responses:
+        "200": { $ref: "#/components/responses/WriteSuccess" }
+  /entries/{entry_id}:
+    parameters:
+      - $ref: "#/components/parameters/EntryId"
+    get:
+      summary: 读取 Entry、关系、历史和子项汇总
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: "#/components/schemas/ReadEnvelope"
+                  - type: object
+                    properties:
+                      data:
+                        type: object
+                        required: [entry]
+                        properties:
+                          entry:
+                            $ref: "./planlist.schema.json#/$defs/entryView"
+    patch:
+      summary: 更新标题、状态、正文、来源或相关引用
+      description: 目标为 task、argument、test 时，status 只允许 open/active/blocked/done。
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "./planlist.schema.json#/$defs/entryPatch"
+      responses:
+        "200": { $ref: "#/components/responses/WriteSuccess" }
+    delete:
+      summary: 硬删除 Entry 或其子树
+      description: 不可恢复；不自动备份。递归删除会同步清理关系、焦点和内部历史。
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "./planlist.schema.json#/$defs/entryDelete"
+      responses:
+        "200": { $ref: "#/components/responses/WriteSuccess" }
+        "409": { $ref: "#/components/responses/Error" }
+  /entries/{entry_id}/data:
+    parameters:
+      - $ref: "#/components/parameters/EntryId"
+    patch:
+      summary: 更新当前 Entry type 允许的核心 data
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "./planlist.schema.json#/$defs/dataPatch"
+      responses:
+        "200": { $ref: "#/components/responses/WriteSuccess" }
+  /entries/{entry_id}/extensions/{namespace}:
+    parameters:
+      - $ref: "#/components/parameters/EntryId"
+      - $ref: "#/components/parameters/Namespace"
+    put:
+      summary: 创建或替换 Agent extension
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "./planlist.schema.json#/$defs/extensionPut"
+      responses:
+        "200": { $ref: "#/components/responses/WriteSuccess" }
+    patch:
+      summary: 更新 extension payload 顶层字段
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "./planlist.schema.json#/$defs/extensionPatch"
+      responses:
+        "200": { $ref: "#/components/responses/WriteSuccess" }
+    delete:
+      summary: 删除 extension namespace
+      requestBody:
+        $ref: "#/components/requestBodies/WriteRequest"
+      responses:
+        "200": { $ref: "#/components/responses/WriteSuccess" }
+  /entries/{entry_id}/move:
+    parameters:
+      - $ref: "#/components/parameters/EntryId"
+    post:
+      summary: 在同一 Section 内移动 Entry
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "./planlist.schema.json#/$defs/entryMove"
+      responses:
+        "200": { $ref: "#/components/responses/WriteSuccess" }
+  /entries/{entry_id}/reorder:
+    parameters:
+      - $ref: "#/components/parameters/EntryId"
+    post:
+      summary: 同父级重排 Entry
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "./planlist.schema.json#/$defs/entryReorder"
+      responses:
+        "200": { $ref: "#/components/responses/WriteSuccess" }
+  /entries/{entry_id}/archive:
+    parameters:
+      - $ref: "#/components/parameters/EntryId"
+    post:
+      summary: 软归档 Entry 或子树
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "./planlist.schema.json#/$defs/entryArchive"
+      responses:
+        "200": { $ref: "#/components/responses/WriteSuccess" }
+  /entries/{entry_id}/unarchive:
+    parameters:
+      - $ref: "#/components/parameters/EntryId"
+    post:
+      summary: 恢复 Entry，可按 recursive 恢复 archived 子树
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "./planlist.schema.json#/$defs/entryUnarchive"
+      responses:
+        "200": { $ref: "#/components/responses/WriteSuccess" }
+        "409": { $ref: "#/components/responses/Error" }
+  /entries/{entry_id}/history:
+    parameters:
+      - $ref: "#/components/parameters/EntryId"
+    get:
+      summary: 读取 Entry 变更历史
+      responses:
+        "200": { $ref: "#/components/responses/ReadSuccess" }
+  /entries/{entry_id}/relations:
+    parameters:
+      - $ref: "#/components/parameters/EntryId"
+    post:
+      summary: 创建语义关系
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "./planlist.schema.json#/$defs/relationCreate"
+      responses:
+        "200": { $ref: "#/components/responses/WriteSuccess" }
+  /entries/{entry_id}/relations/{relation_id}:
+    parameters:
+      - $ref: "#/components/parameters/EntryId"
+      - $ref: "#/components/parameters/RelationId"
+    delete:
+      summary: 删除语义关系
+      requestBody:
+        $ref: "#/components/requestBodies/WriteRequest"
+      responses:
+        "200": { $ref: "#/components/responses/WriteSuccess" }
+  /spaces/{space_id}/extract:
+    parameters:
+      - $ref: "#/components/parameters/SpaceId"
+    post:
+      summary: 生成结构化短期记忆提取
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "./planlist.schema.json#/$defs/extractRequest"
+      responses:
+        "200": { $ref: "#/components/responses/WriteSuccess" }
+  /spaces/{space_id}/extractions:
+    parameters:
+      - $ref: "#/components/parameters/SpaceId"
+    get:
+      summary: 列出提取
+      responses:
+        "200": { $ref: "#/components/responses/ReadSuccess" }
+  /extractions/{extraction_id}:
+    parameters:
+      - $ref: "#/components/parameters/ExtractionId"
+    get:
+      summary: 读取提取详情
+      responses:
+        "200": { $ref: "#/components/responses/ReadSuccess" }
+  /extractions/{extraction_id}/manifest:
+    parameters:
+      - $ref: "#/components/parameters/ExtractionId"
+    get:
+      summary: 读取提取 manifest
+      responses:
+        "200":
+          description: JSON manifest
+          content:
+            application/json:
+              schema: { type: object }
+  /extractions/{extraction_id}/download:
+    parameters:
+      - $ref: "#/components/parameters/ExtractionId"
+    get:
+      summary: 下载提取 ZIP
+      responses:
+        "200":
+          description: ZIP archive
+          content:
+            application/zip:
+              schema: { type: string, format: binary }
+components:
+  parameters:
+    SpaceId:
+      name: space_id
+      in: path
+      required: true
+      schema: { type: string }
+    StageId:
+      name: stage_id
+      in: path
+      required: true
+      schema: { type: string }
+    TopicId:
+      name: topic_id
+      in: path
+      required: true
+      schema: { type: string }
+    EntryId:
+      name: entry_id
+      in: path
+      required: true
+      schema: { type: string }
+    RelationId:
+      name: relation_id
+      in: path
+      required: true
+      schema: { type: string }
+    ExtractionId:
+      name: extraction_id
+      in: path
+      required: true
+      schema: { type: string }
+    Namespace:
+      name: namespace
+      in: path
+      required: true
+      schema:
+        type: string
+        pattern: "^agent\\.[a-z][a-z0-9_.-]{1,48}$"
+  requestBodies:
+    WriteRequest:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: "./planlist.schema.json#/$defs/writeRequest"
+    FocusPut:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: "./planlist.schema.json#/$defs/focusPut"
+    CurrentFocusPut:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: "./planlist.schema.json#/$defs/currentFocusPut"
+  schemas:
+    ReadEnvelope:
+      type: object
+      required: [ok, data]
+      properties:
+        ok: { const: true }
+        data: { type: object }
+    WriteEnvelope:
+      type: object
+      required: [ok, revision, data]
+      properties:
+        ok: { const: true }
+        revision: { type: integer, minimum: 1 }
+        replayed: { type: boolean }
+        data: { type: object }
+    HubStateEnvelope:
+      allOf:
+        - $ref: "#/components/schemas/ReadEnvelope"
+        - type: object
+          properties:
+            data:
+              $ref: "./planlist.schema.json#/$defs/hubState"
+    HubInitializeEnvelope:
+      allOf:
+        - $ref: "#/components/schemas/ReadEnvelope"
+        - type: object
+          properties:
+            data:
+              $ref: "./planlist.schema.json#/$defs/hubInitializeResult"
+    ErrorEnvelope:
+      type: object
+      required: [ok, error]
+      properties:
+        ok: { const: false }
+        error:
+          type: object
+          required: [code, message, details]
+          properties:
+            code: { type: string }
+            message: { type: string }
+            details: { type: object }
+  responses:
+    ReadSuccess:
+      description: 读取成功
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/ReadEnvelope"
+    WriteSuccess:
+      description: 写入成功
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/WriteEnvelope"
+    Error:
+      description: PlanList 稳定错误
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/ErrorEnvelope"
