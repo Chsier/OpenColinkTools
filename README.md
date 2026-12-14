@@ -1,6 +1,11 @@
 # OpenColinkTools
 
-由 `uv` 管理的 Python 工作区。
+用于审计和发布 OpenColink 配套 Tools 的工作区。本仓库只托管经过确认的发布资源，
+不承接各工具的功能开发。
+
+## Resources
+
+- [PlanList](src/PlanList/)
 
 ## Setup
 
@@ -10,7 +15,8 @@ uv sync --python 3.12.12
 
 ## Run
 
-当前 `src/` 为空。后续入口将通过 `uv run python <入口路径>` 调用。
+各资源按其独立 README 启动。PlanList 的使用方式见
+[src/PlanList/README.md](src/PlanList/README.md)。
 
 ## Check
 
