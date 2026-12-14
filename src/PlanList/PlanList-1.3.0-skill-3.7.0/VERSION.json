@@ -1,11 +1,13 @@
 {
-  "package": "PlanList",
-  "released_at": "2026-12-13",
+  "name": "PlanList",
   "application_version": "1.3.0",
   "schema_version": 3,
+  "skill": "plan-list",
   "skill_version": "3.7.0",
-  "minimum_python": "3.12",
-  "platform": "Windows",
-  "runtime_directory": "PlanList",
-  "skill_directory": "skill/plan-list"
+  "python": "3.12+",
+  "platform": [
+    "Windows 10",
+    "Windows 11"
+  ],
+  "built_on": "2026-12-14"
 }

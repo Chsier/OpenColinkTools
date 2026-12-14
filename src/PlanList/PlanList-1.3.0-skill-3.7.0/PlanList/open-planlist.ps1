@@ -8,8 +8,8 @@ param(
 
 $ErrorActionPreference = "Stop"
 $Host.UI.RawUI.WindowTitle = "PlanList 本地预览"
-$appRoot = $PSScriptRoot
-$backendRoot = Join-Path $appRoot "backend"
+
+$backendRoot = Join-Path $PSScriptRoot "backend"
 
 function Resolve-Workspace {
     param([string]$Requested)
@@ -17,6 +17,7 @@ function Resolve-Workspace {
     if ($Requested) {
         return (Resolve-Path -LiteralPath $Requested).Path
     }
+
     if ($env:PLANLIST_WORKSPACE) {
         return (Resolve-Path -LiteralPath $env:PLANLIST_WORKSPACE).Path
     }
@@ -33,25 +34,28 @@ function Resolve-Workspace {
         $candidate = $parent
     }
 
-    $selected = (Read-Host "请输入 PlanList 工程目录").Trim()
-    if (-not $selected) {
-        throw "未指定 PlanList 工程目录。"
+    $entered = (Read-Host "请输入 PlanList 工程目录").Trim().Trim('"')
+    if (-not $entered) {
+        throw "未提供 PlanList 工程目录。"
     }
-    return (Resolve-Path -LiteralPath $selected).Path
+    return (Resolve-Path -LiteralPath $entered).Path
 }
 
 function Resolve-Python {
     param([string]$WorkspacePath)
 
+    if ($env:PLANLIST_PYTHON) {
+        return (Resolve-Path -LiteralPath $env:PLANLIST_PYTHON).Path
+    }
+
     $candidates = @(
-        $env:PLANLIST_PYTHON,
         (Join-Path $WorkspacePath ".venv\Scripts\python.exe"),
-        (Join-Path $appRoot ".venv\Scripts\python.exe"),
-        (Join-Path (Split-Path $appRoot -Parent) ".venv\Scripts\python.exe")
+        (Join-Path $PSScriptRoot ".venv\Scripts\python.exe"),
+        (Join-Path (Split-Path $PSScriptRoot -Parent) ".venv\Scripts\python.exe")
     )
     foreach ($candidate in $candidates) {
-        if ($candidate -and (Test-Path -LiteralPath $candidate -PathType Leaf)) {
-            return (Resolve-Path -LiteralPath $candidate).Path
+        if (Test-Path -LiteralPath $candidate -PathType Leaf) {
+            return $candidate
         }
     }
 
@@ -59,15 +63,17 @@ function Resolve-Python {
     if ($pythonCommand) {
         return $pythonCommand.Source
     }
-    throw "未找到 Python。请设置 PLANLIST_PYTHON 或安装 Python 3.12。"
+
+    throw "未找到 Python。请设置 PLANLIST_PYTHON 或安装 Python 3.12+。"
 }
 
 $workspacePath = Resolve-Workspace -Requested $Workspace
-if (-not (Test-Path -LiteralPath $workspacePath -PathType Container)) {
+if (-not $workspacePath -or -not (Test-Path -LiteralPath $workspacePath -PathType Container)) {
     throw "工程目录不存在：$workspacePath"
 }
 
 $python = Resolve-Python -WorkspacePath $workspacePath
+$env:PYTHONUTF8 = "1"
 $env:PYTHONPATH = $backendRoot
 $arguments = @(
     "-B",
@@ -79,14 +85,14 @@ $arguments = @(
     "--port",
     "0",
     "--fallback-workspace",
-    (Join-Path $appRoot ".runtime\launcher-workspace"),
+    (Join-Path $PSScriptRoot ".runtime\launcher-workspace"),
     "--exit-after-browser"
 )
 if (-not $NoBrowser) {
     $arguments += "--open"
 }
 
-Write-Host "PlanList 工作区：$workspacePath"
+Write-Host "PlanList 工程：$workspacePath"
 Write-Host "关闭预览网页后，此窗口会自动退出；按 Ctrl+C 可手动停止。"
 & $python @arguments
 $exitCode = $LASTEXITCODE

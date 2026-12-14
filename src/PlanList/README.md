@@ -1,184 +1,145 @@
-# PlanList
+<p align="center">
+  <img src="PlanList-1.3.0-skill-3.7.0/docs/assets/planlist-mark.svg" width="76" height="76" alt="PlanList">
+</p>
 
-PlanList 是 OpenColinkTools 中的结构化短期计划与审计资源。它把 Agent 的任务树、
-决策依据、验证证据、当前焦点和阻塞状态保存为工程本地的 schema 3 数据，让人类通过
-只读网页审阅计划，让 Agent 通过 loopback HTTP API 维护计划。
+<h1 align="center">PlanList Releases</h1>
 
-本目录只托管已经审计、可供发布的 PlanList 版本，不承接功能开发。功能开发、调试和
-源代码试验应在 PlanList 源工程完成，确认版本、测试和发布边界后再以新的版本目录进入
-这里。
+<p align="center">
+  <strong>面向 Agent 的本地结构化短期记忆。</strong><br>
+  以经过 Schema 校验的 C/G/P 计划树，替代容易污染和失真的 Markdown 上下文。
+</p>
 
-## 当前版本
+<p align="center">
+  <img src="PlanList-1.3.0-skill-3.7.0/docs/assets/badge-version.svg" alt="PlanList 1.3.0">
+  <img src="PlanList-1.3.0-skill-3.7.0/docs/assets/badge-schema.svg" alt="schema 3">
+  <img src="PlanList-1.3.0-skill-3.7.0/docs/assets/badge-skill.svg" alt="plan-list skill 3.7.0">
+  <img src="PlanList-1.3.0-skill-3.7.0/docs/assets/badge-python.svg" alt="Python 3.12+">
+</p>
 
-当前发布资源：
+<p align="center">
+  <a href="PlanList-1.3.0-skill-3.7.0.zip"><strong>下载最新发布包</strong></a> ·
+  <a href="PlanList-1.3.0-skill-3.7.0/PlanList/README.md">模块文档</a> ·
+  <a href="PlanList-1.3.0-skill-3.7.0/INSTALL.md">安装说明</a> ·
+  <a href="PlanList-1.3.0-skill-3.7.0/PlanList/schemas/api.openapi.yaml">OpenAPI</a>
+</p>
 
-| 项目 | 值 |
+![PlanList 只读预览：递归计划树、执行状态、当前焦点和结构化决策数据](PlanList-1.3.0-skill-3.7.0/docs/assets/planlist-overview.png)
+
+PlanList 将正在执行的目标、ARGUE 结论、测试证据和当前焦点保存为可查询的结构化 Entry。
+人类只阅读本地 HTML；Agent 通过严格 HTTP API 写入。它适合长线开发、上下文压缩和阶段交接，
+不依赖模型自行维护自由格式计划。
+
+## 最新版本
+
+| 项目 | 当前值 |
 | --- | --- |
-| 资源名称 | PlanList |
-| Application | 1.3.0 |
-| Schema | 3 |
-| Codex Skill | 3.7.0 |
-| 最低 Python | 3.12 |
+| Application | `1.3.0` |
+| Schema | `3` |
+| Agent Skill | `plan-list 3.7.0` |
+| Python | `3.12+` |
 | 平台 | Windows 10/11 |
-| 发布目录 | `PlanList-1.3.0-skill-3.7.0/` |
-| ZIP | `PlanList-1.3.0-skill-3.7.0.zip` |
+| 发布日期 | 2026-12-14 |
 
-ZIP SHA-256：
+发布文件：
+
+- [PlanList-1.3.0-skill-3.7.0.zip](PlanList-1.3.0-skill-3.7.0.zip)
+- [SHA-256 sidecar](PlanList-1.3.0-skill-3.7.0.zip.sha256)
+- [包内逐文件校验表](PlanList-1.3.0-skill-3.7.0/SHA256SUMS.txt)
+
+## 快速开始
+
+解压 ZIP 后双击：
 
 ```text
-5d0e64d06277003b1ff82236a08273a6ca85e04acea390f3237c8a147660389e
+PlanList-1.3.0-skill-3.7.0\PlanList\打开PlanList.cmd
 ```
 
-## 目录结构
-
-```text
-src/PlanList/
-|-- README.md
-|-- PlanList-1.3.0-skill-3.7.0/
-|   |-- README.md
-|   |-- INSTALL.md
-|   |-- LICENSE
-|   |-- VERSION.json
-|   |-- SHA256SUMS.txt
-|   |-- PlanList/
-|   `-- skill/plan-list/
-|-- PlanList-1.3.0-skill-3.7.0.zip
-`-- PlanList-1.3.0-skill-3.7.0.zip.sha256
-```
-
-这里有意保留两层 README：
-
-- 当前文件是仓库模块入口，说明版本选择、发布形式、审计状态和维护约定。
-- [发布包内 README](PlanList-1.3.0-skill-3.7.0/README.md) 随解压目录和 ZIP 分发，
-  面向最终使用者介绍产品能力、安装和安全边界。
-
-## PlanList 解决什么问题
-
-自由 Markdown 适合记录说明，但很难稳定表达递归任务、决策理由、测试证据和当前执行
-焦点。PlanList 为每个工程建立独立的 `.planlist/`，使用固定模型维护短期计划：
-
-- `Space` 和 `Topic` 划分计划范围。
-- 每个 Topic 固定包含 C/G/P：当前状态、目标与原则、实际推进树。
-- P 树支持 `task`、`argument` 和 `test` 的合法递归关系。
-- 条目状态使用 `open`、`active`、`blocked`、`done`。
-- Topic 的 C Section 保存唯一当前焦点。
-- 人工页面只读，Agent 通过 HTTP API 写入。
-- 备份、提取和审计资源都留在工程本地。
-
-PlanList 不替代长期架构文档、正式问题跟踪系统或团队协作文档。
-
-## 快速使用
-
-### 1. 校验 ZIP
-
-在 `src/PlanList` 下运行：
+输入已有工程路径。PlanList 会在该工程内初始化标准 `.planlist/`，启动本地 API，并打开只读
+HTML 预览。也可以直接运行：
 
 ```powershell
-$zip = ".\PlanList-1.3.0-skill-3.7.0.zip"
-$record = (Get-Content -Raw ".\PlanList-1.3.0-skill-3.7.0.zip.sha256").Trim()
-$expected = ($record -split "\s+", 2)[0].ToLower()
-$actual = (Get-FileHash -Algorithm SHA256 -LiteralPath $zip).Hash.ToLower()
-if ($actual -ne $expected) { throw "PlanList ZIP hash mismatch" }
+.\PlanList\open-planlist.ps1 -Workspace 'D:\Work\MyProject'
 ```
 
-### 2. 选择使用方式
-
-直接使用已解压目录：
-
-```powershell
-.\PlanList-1.3.0-skill-3.7.0\PlanList\打开PlanList.cmd "D:\Work\ExampleProject"
-```
-
-或解压 ZIP 后运行：
-
-```powershell
-$dest = "D:\Tools\PlanList-1.3.0"
-Expand-Archive -LiteralPath ".\PlanList-1.3.0-skill-3.7.0.zip" -DestinationPath $dest
-& "$dest\PlanList\打开PlanList.cmd" "D:\Work\ExampleProject"
-```
-
-首次打开尚未初始化的工程时，PlanList 会创建 schema 3 的 `.planlist/` 数据目录。
-
-### 3. 安装 Codex Skill
-
-Skill 位于发布包的 `skill/plan-list/`。完整的环境变量、Skill 安装和升级步骤见
+关闭预览网页后，本次服务自动退出。安装、Python 选择、数据目录和故障排查见
 [INSTALL.md](PlanList-1.3.0-skill-3.7.0/INSTALL.md)。
 
-## 运行模型
+## 核心能力
 
-PlanList 将人机职责分开：
-
-1. 浏览器页面读取并展示当前工程计划。
-2. Agent 查询 loopback API，读取 revision、Topic 树和当前状态。
-3. Agent 使用带 `request_id` 和 `expected_revision` 的请求更新条目。
-4. 所有数据写入工程自己的 `.planlist/`。
-5. 网页关闭后，本地服务按浏览器心跳设置自动退出。
-
-常用 API：
-
-```text
-GET    /health
-GET    /workspace
-GET    /workspace/check
-GET    /topics/{topic_id}/tree
-GET    /topics/{topic_id}/current-state
-POST   /topics/{topic_id}/entries
-PATCH  /entries/{entry_id}
-POST   /spaces/{space_id}/extract
-```
-
-完整契约见发布包内的
-[api.openapi.yaml](PlanList-1.3.0-skill-3.7.0/PlanList/schemas/api.openapi.yaml)。
-
-## 安全与隐私
-
-- HTTP 服务仅绑定 `127.0.0.1`，不使用公网监听地址。
-- 浏览器页面不提供计划写入按钮。
-- 发布包没有遥测、云端同步或公网上传接口。
-- Agent 不应直接操作 SQLite、WAL、备份或导出文件。
-- 每个工程独立维护 `.planlist/`，不扫描无关工程。
-- 发布目录不得包含用户计划、真实工作区数据、`.runtime`、缓存或 `__pycache__`。
-
-## 本次发布审计
-
-`PlanList-1.3.0-skill-3.7.0.zip` 已完成以下发布前检查：
-
-- ZIP SHA-256 与旁路 `.zip.sha256` 文件一致。
-- ZIP 内 36 个文件与解压目录逐文件内容一致。
-- `SHA256SUMS.txt` 覆盖除自身外的全部 35 个发布文件。
-- `VERSION.json`、schema 3 和 Skill 版本一致。
-- Python 后端 CLI 可导入，前端 JavaScript 通过语法检查。
-- 内嵌 runtime 在隔离工程中通过 `health`、workspace 身份和结构检查。
-- 未发现高置信度密钥、用户 `.planlist`、`.runtime`、缓存或构建残留。
-- 发布包包含 MIT `LICENSE`。
-
-发布包不包含源工程测试套件，因此本次审计验证的是发布件完整性、可启动性和接口结构，
-不等同于源工程的完整单元测试结果。
-
-## 发布约定
-
-后续版本建议继续使用独立版本目录，不覆盖既有发布：
+- `C` 当前状态：事实、范围、阻塞和唯一焦点硬链接。
+- `G` Topic 总控：全局原则、跨任务论证和验证。
+- `P` 推进进度：支持任意深度 task 递归。
+- `argument`：论证、锁定决策、约束和被拒方案保存在同一条目。
+- `test`：预期、实际和证据保存在同一条目。
+- P/A/T 状态：`open`、`active`、`blocked`、`done`。
+- 稳定身份：`id`、`key` 和 `ENT:` ref；显示编号由后端派生。
+- 完整提取：JSONL 快照、审计包、逐项核查表和哈希验证。
 
 ```text
-PlanList-<application>-skill-<skill>/
-PlanList-<application>-skill-<skill>.zip
-PlanList-<application>-skill-<skill>.zip.sha256
+Topic
+├─ C  当前状态
+├─ G  Topic 总控
+└─ P  推进进度
+   └─ task -> task | argument | test
+              argument -> test
+              test     -> test
 ```
 
-每次更新至少需要：
+## 当前焦点
 
-1. 更新 `VERSION.json` 和发布包 README。
-2. 重新生成 `SHA256SUMS.txt`。
-3. 重新封装 ZIP 并更新外侧 SHA-256。
-4. 校验 ZIP 与解压目录逐文件一致。
-5. 运行可启动性、结构、安全和敏感信息检查。
+焦点由 Topic 的 C Section 保存为 Entry 硬链接，不复制目标正文，可指向同一 Topic 的任意
+`task / argument / test`。
 
-## 文档入口
+![C 区当前焦点与只读详情](PlanList-1.3.0-skill-3.7.0/docs/assets/planlist-current-state.png)
 
-- [发布包总览](PlanList-1.3.0-skill-3.7.0/README.md)
-- [安装、升级与校验](PlanList-1.3.0-skill-3.7.0/INSTALL.md)
-- [运行说明](PlanList-1.3.0-skill-3.7.0/PlanList/README.md)
-- [Codex Skill](PlanList-1.3.0-skill-3.7.0/skill/plan-list/SKILL.md)
-- [OpenAPI 契约](PlanList-1.3.0-skill-3.7.0/PlanList/schemas/api.openapi.yaml)
-- [JSON Schema](PlanList-1.3.0-skill-3.7.0/PlanList/schemas/planlist.schema.json)
-- [MIT License](PlanList-1.3.0-skill-3.7.0/LICENSE)
+## 发布包内容
+
+```text
+PlanList-1.3.0-skill-3.7.0/
+├─ README.md
+├─ INSTALL.md
+├─ VERSION.json
+├─ SHA256SUMS.txt
+├─ docs/assets/
+├─ PlanList/
+│  ├─ README.md
+│  ├─ INSTALL.md
+│  ├─ VERSION.json
+│  ├─ backend/plan_list/
+│  ├─ frontend/
+│  ├─ schemas/
+│  ├─ open-planlist.ps1
+│  └─ 打开PlanList.cmd
+└─ skill/plan-list/
+```
+
+`PlanList/` 是可独立阅读的模块目录；`skill/plan-list/` 是与当前 API 同步的 Agent Skill。
+
+## 校验
+
+直接核对下载文件：
+
+```powershell
+Get-Content '.\PlanList-1.3.0-skill-3.7.0.zip.sha256'
+Get-FileHash '.\PlanList-1.3.0-skill-3.7.0.zip' -Algorithm SHA256
+```
+
+当前 ZIP SHA-256：
+
+```text
+7fc9aa4e4bc9f5ae010511b7a1954c6e45a9ce4efb3e5630ad1e8dde69a8f01b
+```
+
+解压后可按 `SHA256SUMS.txt` 校验包内文件。发布验证包括：
+
+- Skill Creator 校验通过。
+- 包内 49 个文件 SHA-256 全部匹配。
+- 解包后 API `1.3.0`、schema `3`、SQLite integrity `ok`。
+- 结构检查 `structure.ok=true`，HTML 返回 `200`。
+- 发布内容不包含 tests、Python 缓存、`.runtime` 或私有 `.planlist`。
+
+## 发布记录
+
+| 版本 | Skill | Schema | 日期 | 说明 |
+| --- | --- | --- | --- | --- |
+| [`1.3.0`](PlanList-1.3.0-skill-3.7.0/README.md) | `3.7.0` | `3` | 2026-12-14 | 完整 API、焦点、状态、审计导出与 GitHub 发布文档 |
