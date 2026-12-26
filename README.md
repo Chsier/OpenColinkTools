@@ -25,6 +25,16 @@
 测试证据和当前焦点写入本地结构化账本。人类只读 HTML 审查，Agent 通过严格 HTTP API
 推进；上下文压缩后，Agent 仍能恢复主线。
 
+## PlanList Skill：中长任务，别让 AI 裸奔
+
+任务一拉长，AI 就忘方案、忘决定、忘踩过的坑，开始反复改口；同一个坑踩三遍，本来半天的活拖成三天三夜。
+
+PlanList Skill 把整个过程摆上一块指挥台：目标、决定、证据、当前进度一条不丢；你一眼看清全局，Agent 必须按规则记录和推进。强 Agent 盯盘，执行 Agent 干活，结果回填，偏离就拉回。
+
+中长任务的主动权回到你手里：方向你定，节奏你控，每一步走到哪、卡在哪，你都看得清，也拦得住。任务照样难，但你不必拿返工交学费。
+
+仓库直达：https://github.com/Chsier/OpenColinkTools
+
 ## 当前发布
 
 | 模块 | Application | Schema | Agent Skill | 运行环境 |
