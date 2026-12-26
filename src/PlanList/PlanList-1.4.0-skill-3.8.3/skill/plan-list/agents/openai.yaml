@@ -1,0 +1,7 @@
+interface:
+  display_name: "PlanList 短期记忆"
+  short_description: "维护 PlanList 短期记忆并导出可验证审计包"
+  default_prompt: "Use $plan-list only for the current project's schema-3 .planlist. Probe the local API and verify workspace_path before any write. Maintain Sx/Ax/Tx, focus, statuses, relations, archive state, strict query validation, and precise extraction. Treat the default audit export as formal Stage closure: seal the selected active Stage, seal all active Topics, create the next Stage, and generate the PSC audit bundle from that immutable snapshot. Use --stage-ref to choose among multiple active Stages or rebuild a sealed Stage without duplicating it; use --topic-ref or --space-ref only for explicit read-only previews. Verify closure with verify_audit_bundle.py and, after review, --require-review-complete. Follow references/failure-recovery.md when sealing succeeds but local packaging fails. If runtime discovery is ambiguous or absent, stop and ask the user to install or configure PlanList."
+
+policy:
+  allow_implicit_invocation: true
