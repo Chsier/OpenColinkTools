@@ -1,0 +1,30 @@
+{
+  "description": "Inject HookBoard context into OpenColinkTools sessions.",
+  "hooks": {
+    "UserPromptSubmit": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "powershell.exe -NoLogo -NoProfile -NonInteractive -ExecutionPolicy Bypass -File \".codex/hooks/hookboard-context.ps1\"",
+            "timeout": 10,
+            "additionalContextLimit": 4096
+          }
+        ]
+      }
+    ],
+    "SessionStart": [
+      {
+        "matcher": "^compact$",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "powershell.exe -NoLogo -NoProfile -NonInteractive -ExecutionPolicy Bypass -File \".codex/hooks/hookboard-context.ps1\"",
+            "timeout": 10,
+            "additionalContextLimit": 4096
+          }
+        ]
+      }
+    ]
+  }
+}
